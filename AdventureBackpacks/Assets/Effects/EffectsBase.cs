@@ -134,25 +134,27 @@ public abstract class EffectsBase
         if (EnabledEffect == null || !EnabledEffect.Value)
             return false;
 
-        if (itemData != null && itemData.TryGetBackpackItem(out var backpack))
-        {
-            var backpackBiome = backpack.BackpackBiome.Value;
+        if (itemData == null || itemData.m_shared == null || !itemData.TryGetBackpackItem(out BackpackItem backpack) || backpack == null || backpack.BackpackBiome == null)
+            return false;
 
-            var configQualityForBiome = 0;
-            foreach (var enumKeyBit in BiomeQualityLevels.Keys)
+        BackpackBiomes backpackBiome = backpack.BackpackBiome.Value;
+
+        int configQualityForBiome = 0;
+        if (BiomeQualityLevels != null)
+        {
+            foreach (BackpackBiomes enumKeyBit in BiomeQualityLevels.Keys)
             {
-                if ((backpackBiome & enumKeyBit) != 0)
+                if ((backpackBiome & enumKeyBit) != 0 && BiomeQualityLevels.TryGetValue(enumKeyBit, out BepInEx.Configuration.ConfigEntry<int> qualityEntry) && qualityEntry != null)
                 {
-                    configQualityForBiome = BiomeQualityLevels[enumKeyBit].Value > configQualityForBiome ? BiomeQualityLevels[enumKeyBit].Value : configQualityForBiome;
+                    configQualityForBiome = qualityEntry.Value > configQualityForBiome ? qualityEntry.Value : configQualityForBiome;
                 }
             }
-            
-            if (configQualityForBiome == 0)
-                return false;
-                
-            return itemData.m_quality >= configQualityForBiome;  
         }
-        return false;
+
+        if (configQualityForBiome == 0)
+            return false;
+
+        return itemData.m_quality >= configQualityForBiome;
     }
     
     public virtual void RegisterEffectConfiguration()

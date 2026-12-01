@@ -122,6 +122,9 @@ public static class InventoryPatches
             if (player == null || player.m_isLoading || backpackInventory == null || _propagatingInventoryChanged)
                 return;
 
+            if (player.m_inventory == null || player.m_nview == null || !player.m_nview.IsValid() || ObjectDB.instance == null)
+                return;
+
             _propagatingInventoryChanged = true;
             try
             {

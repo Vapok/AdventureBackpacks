@@ -150,11 +150,11 @@ public static class QuickTransfer
             if (PlayerExtensions.IsDedicatedOrHeadless() || !_processingRightClick)
                 return true;
 
-            if (_toInventory == null || _fromInventory == null || _inventoryGuiInstance == null || item == null)
+            if (_toInventory == null || _toInventory.m_inventory == null || _fromInventory == null || _fromInventory.m_inventory == null || _inventoryGuiInstance == null || item == null || item.m_shared == null)
                 return true;
 
             _toInventory.MoveItemToThis(_fromInventory, item);
-            if (_inventoryGuiInstance.m_moveItemEffects != null && _inventoryGuiInstance.transform != null)
+            if (_inventoryGuiInstance != null && _inventoryGuiInstance.m_moveItemEffects != null && _inventoryGuiInstance.m_moveItemEffects.m_effectPrefabs != null && _inventoryGuiInstance.transform != null)
             {
                 _inventoryGuiInstance.m_moveItemEffects.Create(_inventoryGuiInstance.transform.position, Quaternion.identity);
             }
