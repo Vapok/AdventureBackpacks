@@ -1,3 +1,12 @@
+# 2.4.9 - Valheim 1.0.32 Update & Stability Fixes
+* **Sentry Stability Fixes (`Patches/Inventory.cs`, `Assets/Effects/EffectsBase.cs`, `Features/QuickTransfer.cs`)**:
+  * Guarded `InventoryChangedPatch.PropagateOnInventoryChanged` against null `player.m_inventory`, invalid `player.m_nview`, and uninitialized `ObjectDB.instance` (resolves `ADVENTUREBACKPACKS-44`).
+  * Added defensive null guards for `BackpackBiome`, `BiomeQualityLevels`, and config entries in `EffectsBase.IsEffectActive(ItemDrop.ItemData)` matching the `Humanoid` overload (resolves `ADVENTUREBACKPACKS-45`).
+  * Guarded `QuickTransfer.UseItemPatch.Prefix` against null `item.m_shared`, null inventory backing lists, and null `m_moveItemEffects.m_effectPrefabs` (resolves `ADVENTUREBACKPACKS-3F`).
+* **Dependency & Engine Alignment**:
+  * Updated internalized dependency `Vapok.Valheim.Common` to 3.1032.1.
+  * Updated `JotunnLib` to 2.30.3 and aligned game assembly references to Valheim 1.0.32.
+
 # 2.4.8 - Backpack Item Discovery & Valheim 1.0.30 Update
 * **Backpack Item Discovery & `Player.OnInventoryChanged` Propagation (`Patches/Inventory.cs`)**:
   * In `InventoryChangedPatch`, added `RegisterBackpackItems` and `PropagateOnInventoryChanged` when saving the equipped backpack inventory (`!player.m_isLoading`).
