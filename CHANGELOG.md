@@ -1,10 +1,14 @@
-# 2.4.10 - Store Packaging & Dependency Alignment
-* **Compatibility**: Updated internal dependencies and store build packaging.
+# 2.4.11 - Backpack Transfer & Compatibility Fixes
+* **Third-Party Container Mod Protection**: Fixed an issue where broken listeners left behind by other mods (such as ValheimRAFT / ValheimVehicles) could break backpack item transfers, causing 0-stack ghost items, duplicated items, or Take All stopping early.
+* **Inventory Sync Stability**: Added extra safety checks when syncing backpack items during world load and unload so missing game objects cannot cause errors.
 
 <details>
 <summary><b>2.0 Changelog History (Valheim Release)</b> (<i>click to expand</i>)</summary>
 
 
+
+### 2.4.10 - Store Packaging & Dependency Alignment
+* **Compatibility**: Updated internal dependencies and store build packaging.
 
 ### 2.4.9 - Valheim 1.0.32 Update & Stability Fixes
 * **Inventory Sync & Quick-Transfer Fixes**: Fixed errors that could happen when syncing backpack items during world load, checking backpack effects, or quick-transferring items while closing a container.
