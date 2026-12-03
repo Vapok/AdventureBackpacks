@@ -1,3 +1,11 @@
+# 2.4.11 - Backpack Transfer & Compatibility Fixes
+* **External `Inventory.m_onChanged` Callback Isolation (`Patches/Inventory.cs`)**:
+  * Added `InventoryChangedCallbackGuardPatch` on `Inventory.Changed` (`Priority.First` prefix + `Priority.Last` finalizer) targeting backpack inventories (`__instance.IsBackPackInventory()`) with zero-allocation fast-path short-circuiting when `m_onChanged == null` or `m_temoraryInventory` is true.
+  * Isolates external third-party `m_onChanged` subscribers (such as leaked anonymous delegates from destroyed `ValheimVehicles.SharedScripts.AmmoController` instances) so they cannot throw mid-transfer and abort `Inventory.MoveItemToThis`, `Inventory.MoveAll`, `Inventory.StackAll`, or `StoreToBackpack.TryStoreItem` (resolves [#214](https://github.com/Vapok/AdventureBackpacks/issues/214) and `ADVENTUREBACKPACKS-3F`).
+  * Automatically prunes destroyed `UnityEngine.Object` targets or throwing external delegates via `Delegate.Remove` and logs once (`_hasLoggedOnChangedError`) while preserving healthy subscribers and existing `InventoryChangedPatch.Postfix(Inventory __instance)` signature compatibility.
+* **Inventory Sync Null Guards (`Patches/Inventory.cs`)**:
+  * Hardened `InventoryChangedPatch.RegisterBackpackItems` and `PropagateOnInventoryChanged` with null guards for `Game.instance`, `Game.instance.GetPlayerProfile()`, `ZoneSystem.instance`, and `Tutorial.instance`, plus guarded one-time error logging (`_hasLoggedPropagateError`) around `player.OnInventoryChanged()` (resolves `ADVENTUREBACKPACKS-44`).
+
 # 2.4.10 - Store Packaging & Dependency Alignment
 * **Dual-Flavor Store Build Pipeline**:
   * Updated internalized dependency `Vapok.Valheim.Common` to `3.1032.2`.

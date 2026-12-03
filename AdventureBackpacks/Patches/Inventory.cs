@@ -40,12 +40,95 @@ public static class InventoryPatches
     }    
 
     [HarmonyPatch(typeof(Inventory), nameof(Inventory.Changed))]
+    static class InventoryChangedCallbackGuardPatch
+    {
+        [HarmonyPrepare]
+        private static bool Prepare() => !PlayerExtensions.IsDedicatedOrHeadless();
+
+        private static bool _hasLoggedOnChangedError;
+
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(Inventory __instance, out Action __state)
+        {
+            __state = null;
+            if (__instance == null || __instance.m_temoraryInventory || __instance.m_onChanged == null || !__instance.IsBackPackInventory())
+                return;
+
+            __state = __instance.m_onChanged;
+            __instance.m_onChanged = null;
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static Exception Finalizer(Inventory __instance, Action __state, Exception __exception)
+        {
+            if (__state == null || __instance == null)
+                return __exception;
+
+            Action addedDuringChanged = __instance.m_onChanged;
+            __instance.m_onChanged = (Action)Delegate.Combine(__state, addedDuringChanged);
+
+            if (__exception != null)
+                return __exception;
+
+            Delegate[] invocationList = __state.GetInvocationList();
+            for (int i = 0; i < invocationList.Length; i++)
+            {
+                Action callback = invocationList[i] as Action;
+                if (callback == null)
+                    continue;
+
+                UnityEngine.Object unityTarget = callback.Target as UnityEngine.Object;
+                if (callback.Target is UnityEngine.Object && unityTarget == null)
+                {
+                    __instance.m_onChanged = (Action)Delegate.Remove(__instance.m_onChanged, callback);
+                    LogPrunedSubscriber(callback, null);
+                    continue;
+                }
+
+                try
+                {
+                    callback();
+                }
+                catch (Exception ex)
+                {
+                    __instance.m_onChanged = (Action)Delegate.Remove(__instance.m_onChanged, callback);
+                    LogPrunedSubscriber(callback, ex);
+                }
+            }
+
+            return null;
+        }
+
+        private static void LogPrunedSubscriber(Action callback, Exception ex)
+        {
+            if (_hasLoggedOnChangedError || AdventureBackpacks.Log == null)
+                return;
+
+            _hasLoggedOnChangedError = true;
+            string declaringType = callback.Method != null && callback.Method.DeclaringType != null
+                ? callback.Method.DeclaringType.FullName
+                : "UnknownType";
+            string methodName = callback.Method != null ? callback.Method.Name : "UnknownMethod";
+
+            if (ex != null)
+            {
+                AdventureBackpacks.Log.Warning($"Removed faulty external Inventory.m_onChanged subscriber ({declaringType}.{methodName}) from backpack inventory after exception: {ex.Message}");
+            }
+            else
+            {
+                AdventureBackpacks.Log.Warning($"Removed destroyed Unity Inventory.m_onChanged subscriber ({declaringType}.{methodName}) from backpack inventory.");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Inventory), nameof(Inventory.Changed))]
     static class InventoryChangedPatch
     {
         [HarmonyPrepare]
         private static bool Prepare() => !PlayerExtensions.IsDedicatedOrHeadless();
 
         private static bool _propagatingInventoryChanged;
+        private static bool _hasLoggedPropagateError;
 
         internal static void RegisterBackpackItems(Player player, Inventory backpackInventory)
         {
@@ -57,6 +140,7 @@ public static class InventoryPatches
                 return;
 
             PlayerProfile playerProfile = Game.instance != null ? Game.instance.GetPlayerProfile() : null;
+            bool canShowTutorial = Tutorial.instance != null;
             for (int i = 0; i < allItems.Count; i++)
             {
                 ItemDrop.ItemData item = allItems[i];
@@ -86,6 +170,9 @@ public static class InventoryPatches
                         }
                     }
                 }
+
+                if (!canShowTutorial)
+                    continue;
 
                 string itemName = item.m_shared.m_name;
                 if (itemName == "$item_hammer")
@@ -122,7 +209,9 @@ public static class InventoryPatches
             if (player == null || player.m_isLoading || backpackInventory == null || _propagatingInventoryChanged)
                 return;
 
-            if (player.m_inventory == null || player.m_nview == null || !player.m_nview.IsValid() || ObjectDB.instance == null)
+            if (player.m_inventory == null || player.m_nview == null || !player.m_nview.IsValid()
+                || ObjectDB.instance == null || Game.instance == null || Game.instance.GetPlayerProfile() == null
+                || ZoneSystem.instance == null || Tutorial.instance == null)
                 return;
 
             _propagatingInventoryChanged = true;
@@ -130,6 +219,14 @@ public static class InventoryPatches
             {
                 RegisterBackpackItems(player, backpackInventory);
                 player.OnInventoryChanged();
+            }
+            catch (Exception ex)
+            {
+                if (!_hasLoggedPropagateError && AdventureBackpacks.Log != null)
+                {
+                    _hasLoggedPropagateError = true;
+                    AdventureBackpacks.Log.Error($"Exception in PropagateOnInventoryChanged: {ex}");
+                }
             }
             finally
             {
