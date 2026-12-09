@@ -54,9 +54,6 @@ public static class StoreToBackpack
         if (InventoryGuiPatches.BackpackIsOpen)
             return false;
 
-        if (!player.IsBackpackEquipped())
-            return false;
-
         BackpackComponent backpack = player.GetEquippedBackpack();
         if (backpack == null)
             return false;

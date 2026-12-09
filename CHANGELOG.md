@@ -1,9 +1,16 @@
-# 2.4.11 - Backpack Transfer & Compatibility Fixes
-* **Third-Party Container Mod Protection**: Fixed an issue where broken listeners left behind by other mods (such as ValheimRAFT / ValheimVehicles) could break backpack item transfers, causing 0-stack ghost items, duplicated items, or Take All stopping early.
-* **Inventory Sync Stability**: Added extra safety checks when syncing backpack items during world load and unload so missing game objects cannot cause errors.
+# 2.4.12 - Loot Pickup Performance & Stability Fixes
+* **Loot Pickup Stutter Fix**: Fixed lag spikes when picking up loot while wearing a backpack, especially in large modpacks or when using dedicated equipment-slot mods. Recipe discovery checks no longer re-scan your inventory and backpack repeatedly on every item pickup.
+* **Faster Auto-Store**: Picking up multiple items at once now saves and syncs your backpack once per frame instead of once per item.
+* **Stability Fixes**: Added extra safety checks when checking backpack effects and syncing newly picked up items during world load or unload.
 
 <details>
 <summary><b>2.0 Changelog History (Valheim Release)</b> (<i>click to expand</i>)</summary>
+
+
+
+### 2.4.11 - Backpack Transfer & Compatibility Fixes
+* **Third-Party Container Mod Protection**: Fixed an issue where broken listeners left behind by other mods (such as ValheimRAFT / ValheimVehicles) could break backpack item transfers, causing 0-stack ghost items, duplicated items, or Take All stopping early.
+* **Inventory Sync Stability**: Added extra safety checks when syncing backpack items during world load and unload so missing game objects cannot cause errors.
 
 
 

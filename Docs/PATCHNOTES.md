@@ -1,3 +1,19 @@
+# 2.4.12 - Loot Pickup Performance & Stability Fixes
+* **Discovery-Check Context Bypass (`Patches/Player.cs`)**:
+  * Updated `PlayerHaveRequirementsPatch` (`mode == Player.RequirementMode.IsKnown`), `PlayerHaveRequirementsRecipePatch` (`discover == true`), and `PlayerHaveRequirementItemsPatch` (`discover == true`) to track entry via `out bool __state` and skip `CraftingContext.Enter()` / `Exit()` when evaluating recipe or piece discovery checks.
+  * Eliminates thousands of `CraftingContext.ResolveActiveBackpack()` invocations, inventory scans, and `CustomDataManager` lookups per `Player.UpdateKnownRecipesList()` pass during item pickups.
+* **Zero-Allocation Backpack & Prefab Resolution (`Assets/Factories/BackpackFactory.cs`, `Assets/Backpacks.cs`, `Extensions/PlayerExtensions.cs`)**:
+  * Added `_nonBackpackPrefabIds` (`HashSet<int>`) negative caching in `BackpackFactory.IsBackpackPrefab(GameObject)` so non-backpack item prefabs avoid repeated native Unity `prefab.name` string allocations, clearing and pre-populating caches in `RegisterExternalBackpack` and `CreateAssets`.
+  * Replaced LINQ `FirstOrDefault` closure allocation in `Backpacks.TryGetBackpackItemByName` with an O(1) `_backpackTypesSet` check and explicit `foreach` loop.
+  * Added `PlayerExtensions.ResolveBackpackComponent` (`info.Get<BackpackComponent>() ?? info.GetOrCreate<BackpackComponent>()`) to avoid redundant `Add<T>` string key allocations in `GetEquippedBackpack`.
+  * Removed redundant `IsBackpackEquipped()` double inventory scans prior to `GetEquippedBackpack()` in `CraftFromBackpack`, `StoreToBackpack`, and `InventoryPatches`.
+* **Same-Frame Backpack Save Coalescing & Debug Log Gating (`Components/BackpackComponent.cs`, `Patches/Inventory.cs`, `Patches/Humanoid.cs`, `AdventureBackpacks.cs`)**:
+  * Guarded interpolated debug log calls in `BackpackComponent` and `InventoryChangedPatch` with `IsDebugLoggingEnabled()` and logged `Value.Length` rather than allocating copies of full Base64 inventory strings.
+  * Coalesced same-frame `backpack.Save(...)` and `PropagateOnInventoryChanged(...)` calls via `InventoryPatches.QueuePendingBackpackSync` and `FlushPendingBackpackChanges()` in `AdventureBackpacks.LateUpdate()`, keeping `UpdateTeleportableStatus()` immediate and clearing/flushing pending state on synchronous `BackpackComponent.Save()`, `HumanoidUnequipItemPatch.Prefix`, `PlayerOnDeathPatch.Prefix`, and `PlayerOnDestroyPatch.Postfix`.
+* **Sentry Stability Fixes (`Assets/Effects/EffectsBase.cs`, `Patches/Inventory.cs`)**:
+  * Extended `InventoryChangedPatch.PropagateOnInventoryChanged` and `RegisterBackpackItems` with null guards for `MessageHud.instance`, `player.m_knownMaterial`, and `player.m_shownTutorials` (resolves `ADVENTUREBACKPACKS-44`).
+  * Guarded `player.m_nview == null` before calling `player.IsDead()` in `EffectsBase.IsEffectActive(Humanoid)` (resolves `ADVENTUREBACKPACKS-1C`).
+
 # 2.4.11 - Backpack Transfer & Compatibility Fixes
 * **External `Inventory.m_onChanged` Callback Isolation (`Patches/Inventory.cs`)**:
   * Added `InventoryChangedCallbackGuardPatch` on `Inventory.Changed` (`Priority.First` prefix + `Priority.Last` finalizer) targeting backpack inventories (`__instance.IsBackPackInventory()`) with zero-allocation fast-path short-circuiting when `m_onChanged == null` or `m_temoraryInventory` is true.

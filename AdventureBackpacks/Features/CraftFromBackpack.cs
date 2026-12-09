@@ -101,7 +101,7 @@ public static class CraftFromBackpack
             if (!FeatureInitialized || EnableCraftFromBackpack == null || !EnableCraftFromBackpack.Value)
                 return false;
 
-            if (player == null || !player.IsBackpackEquipped())
+            if (player == null)
                 return false;
 
             BackpackComponent backpack = player.GetEquippedBackpack();
@@ -130,7 +130,7 @@ public static class CraftFromBackpack
             if (!FeatureInitialized || EnableCraftOutputToBackpack == null || !EnableCraftOutputToBackpack.Value)
                 return false;
 
-            if (player == null || !player.IsBackpackEquipped())
+            if (player == null)
                 return false;
 
             BackpackComponent backpack = player.GetEquippedBackpack();

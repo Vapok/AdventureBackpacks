@@ -66,7 +66,7 @@ public abstract class EffectsBase
     
     public virtual bool IsEffectActive(Humanoid human)
     {
-        if (human == null || !(human is Player player) || player == null || player.IsDead())
+        if (human == null || !(human is Player player) || player == null || player.m_nview == null || player.IsDead())
             return false;
 
         BackpackComponent equippedBackpack = player.GetEquippedBackpack();

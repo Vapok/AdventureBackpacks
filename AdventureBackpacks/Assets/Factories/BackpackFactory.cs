@@ -18,6 +18,7 @@ internal class BackpackFactory : AssetFactory
     private static HashSet<BackpackItem> _backpackItems = new();
     private static readonly HashSet<string> _backpackPrefabNames = new();
     private static readonly HashSet<GameObject> _backpackPrefabObjects = new();
+    private static readonly HashSet<int> _nonBackpackPrefabIds = new();
     private static bool _initialized;
     private static List<ABAPI.BackpackDefinition> _externalBackpacks = new();
     
@@ -31,6 +32,10 @@ internal class BackpackFactory : AssetFactory
         if (_backpackPrefabObjects.Contains(prefab))
             return true;
 
+        int instanceId = prefab.GetInstanceID();
+        if (_nonBackpackPrefabIds.Contains(instanceId))
+            return false;
+
         EnsurePrefabNamesLoaded();
 
         string prefabName = prefab.name;
@@ -38,6 +43,11 @@ internal class BackpackFactory : AssetFactory
         {
             _backpackPrefabObjects.Add(prefab);
             return true;
+        }
+
+        if (_backpackPrefabNames.Count > 0)
+        {
+            _nonBackpackPrefabIds.Add(instanceId);
         }
 
         return false;
@@ -75,6 +85,8 @@ internal class BackpackFactory : AssetFactory
     public static void RegisterExternalBackpack(ABAPI.BackpackDefinition backpackDefinition)
     {
         _externalBackpacks.Add(backpackDefinition);
+        _backpackPrefabNames.Clear();
+        _nonBackpackPrefabIds.Clear();
     }
 
 
@@ -197,6 +209,10 @@ internal class BackpackFactory : AssetFactory
             
             _backpackItems.Add(newBackpack);
         }
+
+        _backpackPrefabNames.Clear();
+        _nonBackpackPrefabIds.Clear();
+        EnsurePrefabNamesLoaded();
     }
 
     internal static List<string> BackpackTypes()
