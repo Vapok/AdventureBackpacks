@@ -9,6 +9,7 @@ using AdventureBackpacks.Features;
 using HarmonyLib;
 using UnityEngine;
 using Vapok.Common.Managers;
+using Vapok.Common.Managers.Configuration;
 namespace AdventureBackpacks.Patches;
 
 
@@ -16,6 +17,78 @@ public static class InventoryPatches
 {
     private static bool _movingItemBetweenContainers;
     private static bool _droppingOutside;
+    private static BackpackComponent _pendingSaveBackpack;
+    private static Inventory _pendingSaveInventory;
+    private static bool _pendingPropagateInventoryChanged;
+    private static Inventory _pendingPropagateInventory;
+
+    private static bool IsDebugLoggingEnabled()
+    {
+        return ConfigSyncBase.LoggingEnabled != null && ConfigSyncBase.LogLevel != null &&
+               ConfigSyncBase.LoggingEnabled.Value && ConfigSyncBase.LogLevel.Value <= LogLevels.Debug;
+    }
+
+    internal static void QueuePendingBackpackSync(BackpackComponent backpack, Inventory inventory, bool needsSave, bool needsPropagate)
+    {
+        if (needsSave)
+        {
+            if (_pendingSaveBackpack != null && _pendingSaveBackpack != backpack && _pendingSaveInventory != null && !_pendingSaveBackpack.IsLoadingInventory)
+            {
+                _pendingSaveBackpack.Save(_pendingSaveInventory);
+            }
+            _pendingSaveBackpack = backpack;
+            _pendingSaveInventory = inventory;
+        }
+
+        if (needsPropagate)
+        {
+            _pendingPropagateInventoryChanged = true;
+            _pendingPropagateInventory = inventory;
+        }
+    }
+
+    internal static void FlushPendingBackpackChanges()
+    {
+        if (_pendingSaveBackpack == null && !_pendingPropagateInventoryChanged)
+            return;
+
+        BackpackComponent saveBackpack = _pendingSaveBackpack;
+        Inventory saveInventory = _pendingSaveInventory;
+        bool shouldPropagate = _pendingPropagateInventoryChanged;
+        Inventory propagateInventory = _pendingPropagateInventory;
+
+        _pendingSaveBackpack = null;
+        _pendingSaveInventory = null;
+        _pendingPropagateInventoryChanged = false;
+        _pendingPropagateInventory = null;
+
+        if (saveBackpack != null && saveInventory != null && !saveBackpack.IsLoadingInventory)
+        {
+            saveBackpack.Save(saveInventory);
+        }
+
+        if (shouldPropagate && Player.m_localPlayer != null && propagateInventory != null)
+        {
+            InventoryChangedPatch.PropagateOnInventoryChanged(Player.m_localPlayer, propagateInventory);
+        }
+    }
+
+    internal static void ClearPendingBackpackChanges()
+    {
+        _pendingSaveBackpack = null;
+        _pendingSaveInventory = null;
+        _pendingPropagateInventoryChanged = false;
+        _pendingPropagateInventory = null;
+    }
+
+    internal static void ClearPendingSaveIfMatching(BackpackComponent backpack)
+    {
+        if (backpack != null && _pendingSaveBackpack == backpack)
+        {
+            _pendingSaveBackpack = null;
+            _pendingSaveInventory = null;
+        }
+    }
 
     private static readonly Queue<KeyValuePair<ItemDrop.ItemData,DateTime>> ItemsAddedQueue = new();
 
@@ -140,14 +213,16 @@ public static class InventoryPatches
                 return;
 
             PlayerProfile playerProfile = Game.instance != null ? Game.instance.GetPlayerProfile() : null;
-            bool canShowTutorial = Tutorial.instance != null;
+            bool canRegisterKnown = MessageHud.instance != null && player.m_knownMaterial != null;
+            bool canShowTutorial = Tutorial.instance != null && player.m_shownTutorials != null;
             for (int i = 0; i < allItems.Count; i++)
             {
                 ItemDrop.ItemData item = allItems[i];
                 if (item == null || item.m_shared == null)
                     continue;
 
-                player.AddKnownItem(item);
+                if (canRegisterKnown)
+                    player.AddKnownItem(item);
 
                 if (playerProfile != null)
                 {
@@ -204,14 +279,15 @@ public static class InventoryPatches
             }
         }
 
-        private static void PropagateOnInventoryChanged(Player player, Inventory backpackInventory)
+        internal static void PropagateOnInventoryChanged(Player player, Inventory backpackInventory)
         {
             if (player == null || player.m_isLoading || backpackInventory == null || _propagatingInventoryChanged)
                 return;
 
             if (player.m_inventory == null || player.m_nview == null || !player.m_nview.IsValid()
-                || ObjectDB.instance == null || Game.instance == null || Game.instance.GetPlayerProfile() == null
-                || ZoneSystem.instance == null || Tutorial.instance == null)
+                || player.m_knownMaterial == null || player.m_shownTutorials == null
+                || MessageHud.instance == null || ObjectDB.instance == null || Game.instance == null
+                || Game.instance.GetPlayerProfile() == null || ZoneSystem.instance == null || Tutorial.instance == null)
                 return;
 
             _propagatingInventoryChanged = true;
@@ -242,62 +318,62 @@ public static class InventoryPatches
             Player player = Player.m_localPlayer;
             if (__instance.IsBackPackInventory())
             {
-                AdventureBackpacks.Log.Debug($"#### Patch Inventory Changed: {__instance.m_name} (HashCode: {__instance.GetHashCode()}, Slots: {__instance.m_inventory.Count})");
-                
-                if (player.IsBackpackEquipped())
+                if (IsDebugLoggingEnabled())
+                    AdventureBackpacks.Log.Debug($"#### Patch Inventory Changed: {__instance.m_name} (HashCode: {__instance.GetHashCode()}, Slots: {__instance.m_inventory.Count})");
+
+                BackpackComponent backpack = player.GetEquippedBackpack();
+                if (backpack != null)
                 {
-                    BackpackComponent backpack = player.GetEquippedBackpack();
-                    if (backpack != null)
+                    Inventory bpInventory = backpack.GetInventory();
+                    if (IsDebugLoggingEnabled())
                     {
-                        Inventory bpInventory = backpack.GetInventory();
                         AdventureBackpacks.Log.Debug($"########################################");
                         AdventureBackpacks.Log.Debug($"####       Inventory.Changed       #####");
                         AdventureBackpacks.Log.Debug($"Changed Inventory: {__instance.m_name} (HashCode: {__instance.GetHashCode()})");
                         AdventureBackpacks.Log.Debug($"Backpack Item: {backpack.Item?.m_shared?.m_name}");
                         AdventureBackpacks.Log.Debug($"Backpack Inventory: {bpInventory?.m_name} (HashCode: {bpInventory?.GetHashCode()})");
                         AdventureBackpacks.Log.Debug($"########################################");
+                    }
 
-                        if (bpInventory == __instance)
-                        {
+                    if (bpInventory == __instance)
+                    {
+                        if (IsDebugLoggingEnabled())
                             AdventureBackpacks.Log.Debug($"#### Before Save BackpackComponent Inventory Count: {bpInventory.m_inventory.Count}");
-                            if (backpack.IsLoadingInventory)
-                            {
+                        if (backpack.IsLoadingInventory)
+                        {
+                            if (IsDebugLoggingEnabled())
                                 AdventureBackpacks.Log.Debug($"Bypassing Save - Inventory Is Loading ----->");
-                            }
-                            else
-                            {
-                                backpack.Save(__instance);
-                                PropagateOnInventoryChanged(player, __instance);
-                            }
-                            AdventureBackpacks.Log.Debug($"#### After Save BackpackComponent Inventory Count: {bpInventory.m_inventory.Count}");
                         }
                         else
                         {
-                            Container backpackContainer = player.GetBackpackContainerProxy(false);
-                            if (backpackContainer != null && backpackContainer.m_inventory == __instance)
-                            {
-                                backpack.SetInventory(__instance);
-                                if (!backpack.IsLoadingInventory)
-                                {
-                                    PropagateOnInventoryChanged(player, __instance);
-                                }
-                            }
-                            else
-                            {
-                                List<ItemDrop.ItemData> allItems = player.GetInventory()?.GetAllItems();
-                                ItemDrop.ItemData matchingBackpack = allItems?.FirstOrDefault(i => i.IsBackpack() && i.Data().Get<BackpackComponent>()?.GetInventory() == __instance);
-                                if (matchingBackpack != null)
-                                {
-                                    BackpackComponent comp = matchingBackpack.Data().Get<BackpackComponent>();
-                                    if (comp != null && !comp.IsLoadingInventory)
-                                        comp.Save(__instance);
-                                }
-                            }
+                            backpack.UpdateTeleportableStatus();
+                            QueuePendingBackpackSync(backpack, __instance, true, true);
                         }
+                        if (IsDebugLoggingEnabled())
+                            AdventureBackpacks.Log.Debug($"#### After Save BackpackComponent Inventory Count: {bpInventory.m_inventory.Count}");
                     }
                     else
                     {
-                        AdventureBackpacks.Log.Warning($"#### Player.IsBackpackEquipped() was true, but GetEquippedBackpack() returned null!");
+                        Container backpackContainer = player.GetBackpackContainerProxy(false);
+                        if (backpackContainer != null && backpackContainer.m_inventory == __instance)
+                        {
+                            backpack.SetInventory(__instance);
+                            if (!backpack.IsLoadingInventory)
+                            {
+                                QueuePendingBackpackSync(backpack, __instance, false, true);
+                            }
+                        }
+                        else
+                        {
+                            List<ItemDrop.ItemData> allItems = player.GetInventory()?.GetAllItems();
+                            ItemDrop.ItemData matchingBackpack = allItems?.FirstOrDefault(i => i.IsBackpack() && i.Data().Get<BackpackComponent>()?.GetInventory() == __instance);
+                            if (matchingBackpack != null)
+                            {
+                                BackpackComponent comp = matchingBackpack.Data().Get<BackpackComponent>();
+                                if (comp != null && !comp.IsLoadingInventory)
+                                    comp.Save(__instance);
+                            }
+                        }
                     }
                 }
             }
@@ -313,9 +389,6 @@ public static class InventoryPatches
         static void Postfix(Inventory __instance, List<PieceTable> tables)
         {
             if (__instance == null || tables == null || Player.m_localPlayer == null || __instance != Player.m_localPlayer.GetInventory())
-                return;
-
-            if (!Player.m_localPlayer.IsBackpackEquipped())
                 return;
 
             BackpackComponent backpack = Player.m_localPlayer.GetEquippedBackpack();
@@ -864,13 +937,10 @@ public static class InventoryPatches
             
             if (__instance.IsBackPackInventory())
             {
-                if (player.IsBackpackEquipped())
+                BackpackComponent backpack = player.GetEquippedBackpack();
+                if (backpack != null && backpack.GetInventory() == __instance)
                 {
-                    BackpackComponent backpack = player.GetEquippedBackpack();
-                    if (backpack != null && backpack.GetInventory() == __instance)
-                    {
-                        player.GetInventory()?.UpdateTotalWeight();
-                    }
+                    player.GetInventory()?.UpdateTotalWeight();
                 }
             }
         }
@@ -903,14 +973,11 @@ public static class InventoryPatches
 
             if (__instance == Player.m_localPlayer.GetInventory())
             {
-                if (Player.m_localPlayer.IsBackpackEquipped())
+                BackpackComponent backpack = Player.m_localPlayer.GetEquippedBackpack();
+                if (backpack != null && !IsBackpackTeleportable(backpack, allowAllItems))
                 {
-                    BackpackComponent backpack = Player.m_localPlayer.GetEquippedBackpack();
-                    if (backpack != null && !IsBackpackTeleportable(backpack, allowAllItems))
-                    {
-                        __result = false;
-                        return;
-                    }
+                    __result = false;
+                    return;
                 }
                 
                 List<ItemDrop.ItemData> items = __instance.GetAllItems();

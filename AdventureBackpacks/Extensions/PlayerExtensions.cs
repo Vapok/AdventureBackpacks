@@ -53,6 +53,12 @@ public static class PlayerExtensions
         return false;
     }
 
+    private static BackpackComponent ResolveBackpackComponent(ItemDrop.ItemData item)
+    {
+        ItemInfo info = item.Data();
+        return info.Get<BackpackComponent>() ?? info.GetOrCreate<BackpackComponent>();
+    }
+
     public static BackpackComponent GetEquippedBackpack(this Player player)
     {
         if (player == null || player.GetInventory() == null)
@@ -60,7 +66,7 @@ public static class PlayerExtensions
             
         if (player.m_shoulderItem != null && player.m_shoulderItem.IsBackpack())
         {
-            return player.m_shoulderItem.Data().GetOrCreate<BackpackComponent>();
+            return ResolveBackpackComponent(player.m_shoulderItem);
         }
 
         List<ItemDrop.ItemData> allItems = player.GetInventory().GetAllItems();
@@ -71,7 +77,7 @@ public static class PlayerExtensions
                 ItemDrop.ItemData item = allItems[i];
                 if (item != null && item.m_equipped && item.IsBackpack())
                 {
-                    return item.Data().GetOrCreate<BackpackComponent>();
+                    return ResolveBackpackComponent(item);
                 }
             }
         }

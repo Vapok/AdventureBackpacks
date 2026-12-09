@@ -170,6 +170,7 @@ public class HumanoidPatches
                     if (backpackInventory == null) return;
 
                     backpackInventory.Save();
+                    InventoryPatches.ClearPendingBackpackChanges();
 
                     InventoryGui inventoryGui = InventoryGui.instance;
 

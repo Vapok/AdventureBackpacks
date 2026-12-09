@@ -90,19 +90,24 @@ public class PlayerPatches
 
         [HarmonyPrefix]
         [HarmonyPriority(900)]
-        static void Prefix(Player __instance)
+        static void Prefix(Player __instance, Player.RequirementMode mode, out bool __state)
         {
+            __state = false;
+            if (mode == Player.RequirementMode.IsKnown)
+                return;
+
             if (__instance != null && __instance == Player.m_localPlayer)
             {
                 CraftingContext.Enter();
+                __state = true;
             }
         }
 
         [HarmonyFinalizer]
         [HarmonyPriority(100)]
-        static void Finalizer(Player __instance)
+        static void Finalizer(bool __state)
         {
-            if (__instance != null && __instance == Player.m_localPlayer)
+            if (__state)
             {
                 CraftingContext.Exit();
             }
@@ -117,19 +122,24 @@ public class PlayerPatches
 
         [HarmonyPrefix]
         [HarmonyPriority(900)]
-        static void Prefix(Player __instance)
+        static void Prefix(Player __instance, bool discover, out bool __state)
         {
+            __state = false;
+            if (discover)
+                return;
+
             if (__instance != null && __instance == Player.m_localPlayer)
             {
                 CraftingContext.Enter();
+                __state = true;
             }
         }
 
         [HarmonyFinalizer]
         [HarmonyPriority(100)]
-        static void Finalizer(Player __instance)
+        static void Finalizer(bool __state)
         {
-            if (__instance != null && __instance == Player.m_localPlayer)
+            if (__state)
             {
                 CraftingContext.Exit();
             }
@@ -144,19 +154,24 @@ public class PlayerPatches
 
         [HarmonyPrefix]
         [HarmonyPriority(900)]
-        static void Prefix(Player __instance)
+        static void Prefix(Player __instance, bool discover, out bool __state)
         {
+            __state = false;
+            if (discover)
+                return;
+
             if (__instance != null && __instance == Player.m_localPlayer)
             {
                 CraftingContext.Enter();
+                __state = true;
             }
         }
 
         [HarmonyFinalizer]
         [HarmonyPriority(100)]
-        static void Finalizer(Player __instance)
+        static void Finalizer(bool __state)
         {
-            if (__instance != null && __instance == Player.m_localPlayer)
+            if (__state)
             {
                 CraftingContext.Exit();
             }
@@ -280,6 +295,7 @@ public class PlayerPatches
             if (__instance != null && __instance == Player.m_localPlayer)
             {
                 CraftingContext.Reset();
+                InventoryPatches.ClearPendingBackpackChanges();
             }
         }
     }
@@ -295,6 +311,7 @@ public class PlayerPatches
         {
             if (__instance != null && __instance == Player.m_localPlayer)
             {
+                InventoryPatches.FlushPendingBackpackChanges();
                 AdventureBackpacks.PushBypassMoveProtection();
             }
         }

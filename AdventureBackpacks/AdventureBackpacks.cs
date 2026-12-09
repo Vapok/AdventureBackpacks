@@ -39,7 +39,7 @@ namespace AdventureBackpacks
         //Module Constants
         private const string _pluginId = "vapok.mods.adventurebackpacks";
         private const string _displayName = "Adventure Backpacks";
-        private const string _version = "2.4.11";
+        private const string _version = "2.4.12";
 
         //Interface Properties
         public string PluginId => _pluginId;
@@ -164,6 +164,14 @@ namespace AdventureBackpacks
             EffectsFactory.Instance?.ToggleEffects();
 
             InventoryPatches.ProcessItemsAddedQueue();
+        }
+
+        private void LateUpdate()
+        {
+            if (PlayerExtensions.IsDedicatedOrHeadless())
+                return;
+
+            InventoryPatches.FlushPendingBackpackChanges();
         }
 
         public void InitializeBackpacks(object send, EventArgs args)

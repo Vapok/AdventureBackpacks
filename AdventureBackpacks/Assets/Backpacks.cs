@@ -51,12 +51,23 @@ namespace AdventureBackpacks.Assets
         internal static bool TryGetBackpackItemByName(string name, out BackpackItem backpack)
         {
             backpack = null;
-            
+
             if (string.IsNullOrWhiteSpace(name) || BackpackFactory.BackpackItems == null)
                 return false;
-            
-            backpack = BackpackFactory.BackpackItems.FirstOrDefault(x => x != null && string.Equals(x.ItemName, name));
-            return backpack != null;
+
+            if (_backpackTypesSet.Count > 0 && !_backpackTypesSet.Contains(name))
+                return false;
+
+            foreach (BackpackItem candidate in BackpackFactory.BackpackItems)
+            {
+                if (candidate != null && string.Equals(candidate.ItemName, name))
+                {
+                    backpack = candidate;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static void UpdateItemDataConfigValues(object sender, EventArgs e)
